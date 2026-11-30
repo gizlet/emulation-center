@@ -18,7 +18,7 @@ trap 'rm -rf "$work"' EXIT
 
 os_release=v0.3.1
 runtime_sha256=aa71157d5ecec8316692175670b956e8f8363658e82cff2f64eb7173665d014b
-curl -fsSL --retry 3 -o "$work/runtime.sqfs" "https://dl.gizlet.io/releases/$os_release/runtime/gizlet-runtime-1.sqfs"
+curl -fsSL --retry 3 -o "$work/runtime.sqfs" "https://gizlet.io/assets/releases/$os_release/runtime/gizlet-runtime-1.sqfs"
 echo "$runtime_sha256  $work/runtime.sqfs" | sha256sum -c --quiet
 unsquashfs -q -n -d "$work/runtime" "$work/runtime.sqfs" lib/libraylib.so.600 lib/libc.so.6 >/dev/null
 mkdir "$work/raylib"

@@ -24,7 +24,7 @@ trap cleanup EXIT
 
 # The gizlet command from the Launcher release of Gizlet OS v0.3.1.
 bundle=$work/launcher.gizlet
-curl -fsSL --retry 3 -o "$bundle" https://dl.gizlet.io/releases/v0.3.1/launcher/gizlet-launcher-0.3.1.gizlet
+curl -fsSL --retry 3 -o "$bundle" https://gizlet.io/assets/releases/v0.3.1/launcher/gizlet-launcher-0.3.1.gizlet
 echo "95e6a731acd98889bd533e26a1accc3aa79dc89f0d80e9b5cf56cd5ae32ede94  $bundle" | sha256sum -c --quiet
 signature=$(head -c 8 "$bundle" | sed 's/^0*//')
 mkdir "$work/launcher"
