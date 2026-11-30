@@ -1,13 +1,13 @@
 //! Gizlet Store lookups: which release of a gizlet to install on this
 //! device, at `GET /v1/gizlets/github.com/<owner>/<repo>/install`. The API is
-//! `GIZLET_STORE_API`, or https://api.gizlet.io. Requests go through curl,
+//! `GIZLET_STORE_API`, or https://gizlet.io/api. Requests go through curl,
 //! which Gizlet OS includes with its CA certificates.
 
 use crate::cli::Target;
 use serde::Deserialize;
 use std::process::Command;
 
-pub const DEFAULT_API: &str = "https://api.gizlet.io";
+pub const DEFAULT_API: &str = "https://gizlet.io/api";
 
 pub fn api() -> String {
     std::env::var("GIZLET_STORE_API").unwrap_or_else(|_| DEFAULT_API.into()).trim_end_matches('/').to_string()
@@ -149,8 +149,8 @@ mod tests {
     fn asks_for_this_device() {
         let target = Target { target: "aarch64-unknown-linux-gnu".into(), tier: "lite".into() };
         assert_eq!(
-            install_url("https://api.gizlet.io", "github.com/gizlet/ppsspp", &target),
-            "https://api.gizlet.io/v1/gizlets/github.com/gizlet/ppsspp/install?target=aarch64-unknown-linux-gnu&tier=lite"
+            install_url("https://gizlet.io/api", "github.com/gizlet/ppsspp", &target),
+            "https://gizlet.io/api/v1/gizlets/github.com/gizlet/ppsspp/install?target=aarch64-unknown-linux-gnu&tier=lite"
         );
     }
 }

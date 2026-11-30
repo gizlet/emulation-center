@@ -7,7 +7,7 @@
 //!
 //! Environment:
 //! - `GIZLET_SAVE_DIR`, `GIZLET_LANG`, `GIZLET_SWAP_AB`: as `gizlet run` sets them.
-//! - `GIZLET_STORE_API`: the Gizlet Store API (https://api.gizlet.io).
+//! - `GIZLET_STORE_API`: the Gizlet Store API (https://gizlet.io/api).
 //! - `GIZLET_CLI`: the `gizlet` command (`gizlet` on the PATH).
 //! - `EMULATION_CENTER_WINDOW=WxH`: the desktop window size (1280x960).
 //! - `EMULATION_CENTER_CAPTURE=FILE.png`: render the screen once the Store has
