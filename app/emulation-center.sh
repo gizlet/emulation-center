@@ -29,18 +29,20 @@ ui() {
 }
 
 session=
-# Ends what runs in the emulator's session: SIGTERM, then SIGKILL after one
-# and a half seconds, well before the outer `gizlet run` kills this script
-# after its three.
-end_session() {
-    [ -n "$session" ] || return 0
-    pkill -TERM -s "$session" 2>/dev/null || :
+wait_session() {
     tries=0
-    while pgrep -s "$session" >/dev/null 2>&1 && [ "$tries" -lt 15 ]; do
+    while pgrep -s "$session" >/dev/null 2>&1 && [ "$tries" -lt "$1" ]; do
         sleep 0.1
         tries=$((tries + 1))
     done
+}
+
+end_session() {
+    [ -n "$session" ] || return 0
+    pkill -TERM -s "$session" 2>/dev/null || :
+    wait_session 15
     pkill -KILL -s "$session" 2>/dev/null || :
+    wait_session 10
 }
 trap 'end_session; exit 143' TERM INT HUP
 
@@ -57,6 +59,7 @@ while :; do
     session=$!
     wait "$session"
     echo "Emulation Center: $id finished with status $?"
+    end_session
     session=
     export EMULATION_CENTER_FOCUS="$focus"
 done
