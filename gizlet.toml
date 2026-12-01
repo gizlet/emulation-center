@@ -1,10 +1,10 @@
 id = "io.gizlet.emulation-center"
 name = "Emulation Center"
-version = "0.2.4"
+version = "0.2.5"
 kind = "app"
-category = "app"
+category = "game"
 description = "Install and update RetroArch and PPSSPP, then open them on the games already on your TF2 card."
-subcategories = ["emulator", "utility"]
+subcategories = ["emulator"]
 color = "#1D2B3A"
 license = "MIT"
 runtime = 1

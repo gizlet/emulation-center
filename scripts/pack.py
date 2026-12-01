@@ -13,7 +13,7 @@ app, dist = (Path(arg) for arg in sys.argv[1:])
 spec = tomllib.loads(Path("gizlet.toml").read_text(encoding="utf-8"))
 package, = spec["packages"]
 manifest = {"schema": 1}
-for key in ("id", "name", "names", "version", "description", "descriptions", "color"):
+for key in ("id", "name", "names", "version", "description", "descriptions", "category", "color"):
     if key in spec:
         manifest[key] = spec[key]
 manifest["runtime"] = spec.get("runtime", 1)
