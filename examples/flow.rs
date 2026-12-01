@@ -48,6 +48,7 @@ fn main() {
     match run {
         1 => {}
         2 => {
+            assert_eq!(std::env::var("EMULATION_CENTER_FOCUS").as_deref(), Ok("1"));
             let chosen = PathBuf::from(std::env::var("FLOW_GAMES").expect("FLOW_GAMES"));
             Settings { folder: Some(chosen.clone()) }.store(&save).unwrap();
             let folder = games::games_folder(Settings::load(&save).folder.as_deref(), tf2.as_deref());
@@ -57,6 +58,7 @@ fn main() {
             return;
         }
         _ => {
+            assert_eq!(std::env::var("EMULATION_CENTER_FOCUS").as_deref(), Ok("0"));
             println!("flow: quitting the center");
             return;
         }
@@ -102,5 +104,5 @@ fn main() {
     let folder = games::games_folder(Settings::load(&save).folder.as_deref(), tf2.as_deref());
     assert_eq!(folder, expected_tf2);
     step(4, &format!("found the TF2 card at {}; opening RetroArch there", folder.display()));
-    write_open_request(&save, EMULATORS[retroarch].id, &folder, retroarch).unwrap();
+    write_open_request(&save, EMULATORS[retroarch].id, &folder, ppsspp).unwrap();
 }
