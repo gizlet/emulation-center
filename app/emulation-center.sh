@@ -5,10 +5,6 @@
 # exits, and this script runs the emulator with `gizlet run` in a session of
 # its own, then shows the center again once the emulator exits.
 #
-# The emulator's own `gizlet run` ends it when the player holds FN, or
-# Select and Start, as this app's does: both see the buttons. If this script
-# is told to stop, it first ends the emulator's session, so the launcher never
-# comes back while the emulator still holds the screen.
 set -u
 
 app_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
@@ -54,7 +50,7 @@ while :; do
     ui
     status=$?
     [ -s "$request" ] || exit "$status"
-    { IFS= read -r id && IFS= read -r games; } < "$request" || exit 1
+    { IFS= read -r id && IFS= read -r games && { IFS= read -r focus || focus=0; }; } < "$request" || exit 1
     rm -f "$request"
     echo "Emulation Center: opening $id with $games"
     setsid "$gizlet" run "$id" --games "$games" &
@@ -62,4 +58,5 @@ while :; do
     wait "$session"
     echo "Emulation Center: $id finished with status $?"
     session=
+    export EMULATION_CENTER_FOCUS="$focus"
 done

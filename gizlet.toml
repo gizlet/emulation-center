@@ -1,6 +1,6 @@
 id = "io.gizlet.emulation-center"
 name = "Emulation Center"
-version = "0.2.2"
+version = "0.2.3"
 kind = "app"
 category = "app"
 description = "Install and update RetroArch and PPSSPP, then open them on the games already on your TF2 card."
@@ -44,8 +44,8 @@ actions = { zh-CN = "重新查询商店" }
 
 [[controls]]
 button = "b"
-action = "Back, or quit"
-actions = { zh-CN = "返回或退出" }
+action = "Back within the folder picker"
+actions = { zh-CN = "在文件夹选择器内返回" }
 
 [[packages]]
 target = "aarch64-unknown-linux-gnu"

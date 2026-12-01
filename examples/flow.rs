@@ -53,7 +53,7 @@ fn main() {
             let folder = games::games_folder(Settings::load(&save).folder.as_deref(), tf2.as_deref());
             assert_eq!(folder, chosen);
             step(5, &format!("chose {} in the folder picker; opening RetroArch there", folder.display()));
-            write_open_request(&save, EMULATORS[0].id, &folder).unwrap();
+            write_open_request(&save, EMULATORS[0].id, &folder, 0).unwrap();
             return;
         }
         _ => {
@@ -102,5 +102,5 @@ fn main() {
     let folder = games::games_folder(Settings::load(&save).folder.as_deref(), tf2.as_deref());
     assert_eq!(folder, expected_tf2);
     step(4, &format!("found the TF2 card at {}; opening RetroArch there", folder.display()));
-    write_open_request(&save, EMULATORS[retroarch].id, &folder).unwrap();
+    write_open_request(&save, EMULATORS[retroarch].id, &folder, retroarch).unwrap();
 }
