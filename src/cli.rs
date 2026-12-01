@@ -3,6 +3,8 @@
 //! for a downloaded package. `GIZLET_CLI` names another program (tests).
 
 use std::collections::HashMap;
+#[cfg(unix)]
+use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
 
@@ -10,8 +12,8 @@ pub fn program() -> String {
     std::env::var("GIZLET_CLI").unwrap_or_else(|_| "gizlet".into())
 }
 
-fn run(args: &[&std::ffi::OsStr]) -> Result<String, String> {
-    let out = Command::new(program()).args(args).output().map_err(|e| format!("cannot run {}: {e}", program()))?;
+fn run(command: &mut Command) -> Result<String, String> {
+    let out = command.output().map_err(|e| format!("cannot run {}: {e}", command.get_program().to_string_lossy()))?;
     if out.status.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }
@@ -35,7 +37,7 @@ pub fn parse_target(out: &str) -> Option<Target> {
 }
 
 pub fn target() -> Result<Target, String> {
-    let out = run(&["target".as_ref()])?;
+    let out = run(Command::new(program()).arg("target"))?;
     parse_target(&out).ok_or_else(|| format!("unexpected output from gizlet target: {out:?}"))
 }
 
@@ -52,13 +54,16 @@ pub fn parse_list(out: &str) -> HashMap<String, String> {
 }
 
 pub fn installed() -> Result<HashMap<String, String>, String> {
-    run(&["list".as_ref()]).map(|out| parse_list(&out))
+    run(Command::new(program()).arg("list")).map(|out| parse_list(&out))
 }
 
 /// Installs or updates from a `.gzl` file. The command verifies the package
 /// and refuses one for another device, or an app that is running.
 pub fn install(file: &Path) -> Result<(), String> {
-    run(&["install".as_ref(), file.as_os_str()]).map(|_| ())
+    let mut command = Command::new(program());
+    #[cfg(unix)]
+    command.process_group(0);
+    run(command.arg("install").arg(file)).map(|_| ())
 }
 
 #[cfg(test)]

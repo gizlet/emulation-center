@@ -20,16 +20,16 @@ pub fn save_dir() -> PathBuf {
     std::env::var_os("GIZLET_SAVE_DIR").map(Into::into).unwrap_or_else(|| "save".into())
 }
 
-/// The file the entry script reads after the UI exits: the emulator to open
-/// and the folder for its file browser, one per line.
+/// The entry script reads the emulator ID, games folder, and launcher row
+/// to restore, one per line.
 pub fn open_request_path(save: &Path) -> PathBuf {
     save.join("open-request")
 }
 
-pub fn write_open_request(save: &Path, id: &str, games: &Path) -> std::io::Result<()> {
+pub fn write_open_request(save: &Path, id: &str, games: &Path, focus: usize) -> std::io::Result<()> {
     std::fs::create_dir_all(save)?;
     let path = open_request_path(save);
     let tmp = path.with_extension("new");
-    std::fs::write(&tmp, format!("{id}\n{}\n", games.display()))?;
+    std::fs::write(&tmp, format!("{id}\n{}\n{focus}\n", games.display()))?;
     std::fs::rename(tmp, path)
 }

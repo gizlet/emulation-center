@@ -274,14 +274,6 @@ impl App {
         if c.pressed(Button::Y) {
             self.center.refresh();
         }
-        if c.pressed(Button::B) {
-            // An install in progress finishes first; a download is resumed next time.
-            if state.entries.iter().any(|e| e.task == Task::Installing) {
-                self.notice(self.words.wait_install.to_string(), time);
-            } else {
-                return false;
-            }
-        }
         if self.focus == GAMES_ROW {
             if c.pressed(Button::A) {
                 let picker = self.open_picker(None, None);
@@ -300,7 +292,7 @@ impl App {
                     self.notice(fill(self.words.waiting, &[]), time);
                 } else {
                     let games = self.games_folder();
-                    match write_open_request(&self.save, EMULATORS[i].id, &games) {
+                    match write_open_request(&self.save, EMULATORS[i].id, &games, i) {
                         Ok(()) => self.screen = Screen::Opening(i),
                         Err(e) => self.notice(fill(self.words.failed, &[("e", &e.to_string())]), time),
                     }
@@ -613,7 +605,7 @@ impl App {
             Some(_) => w.install,
             None => w.choose,
         };
-        let hints_left = self.footer(cv, t, &[("B", w.quit), ("Y", w.refresh), ("A", primary)]);
+        let hints_left = self.footer(cv, t, &[("Fn", w.quit), ("Y", w.refresh), ("A", primary)]);
         if state.busy
             && entry.is_some_and(|e| !e.working())
             && matches!(entry.map(|e| &e.store), Some(StoreState::Checking))
