@@ -9,9 +9,6 @@ use raylib_sys::{self as ffi, Color, Rectangle, Vector2};
 pub const W: f32 = 640.0;
 pub const H: f32 = 480.0;
 
-/// Fraction of the font size from the top of a line to the middle of its glyphs.
-const MIDLINE: f32 = 0.56;
-
 pub const fn rgb(hex: u32) -> Color {
     Color { r: (hex >> 16) as u8, g: (hex >> 8) as u8, b: hex as u8, a: 255 }
 }
@@ -63,8 +60,8 @@ impl Canvas {
         Canvas { scale, ox: (sw - W * scale) / 2.0, oy: (sh - H * scale) / 2.0 }
     }
 
-    pub fn scale(&self) -> f32 {
-        self.scale
+    pub fn begin_text(&self, text: &mut Text) {
+        text.begin_frame(self.scale, (self.ox, self.oy));
     }
 
     fn v(&self, x: f32, y: f32) -> Vector2 {
@@ -163,26 +160,25 @@ impl Canvas {
     }
 
     /// `s` with its top-left corner at (x, y).
-    pub fn text(&self, t: &Text, face: Face, s: &str, x: f32, y: f32, size: f32, color: Color) {
-        t.draw(face, s, self.v(x, y), size * self.scale, color);
+    pub fn text(&self, t: &mut Text, face: Face, s: &str, x: f32, y: f32, size: f32, color: Color) {
+        t.draw(face, s, x, y, size, color);
     }
 
     /// `s` from `x`, centered vertically on `cy`. Returns its width.
-    pub fn text_mid(&self, t: &Text, face: Face, s: &str, x: f32, cy: f32, size: f32, color: Color) -> f32 {
-        self.text(t, face, s, x, cy - size * MIDLINE, size, color);
-        t.measure(face, s, size)
+    pub fn text_mid(&self, t: &mut Text, face: Face, s: &str, x: f32, cy: f32, size: f32, color: Color) -> f32 {
+        t.draw_mid(face, s, x, cy, size, color)
     }
 
     /// `s` ending at `right`, centered vertically on `cy`. Returns its left edge.
-    pub fn text_right(&self, t: &Text, face: Face, s: &str, right: f32, cy: f32, size: f32, color: Color) -> f32 {
+    pub fn text_right(&self, t: &mut Text, face: Face, s: &str, right: f32, cy: f32, size: f32, color: Color) -> f32 {
         let x = right - t.measure(face, s, size);
-        self.text(t, face, s, x, cy - size * MIDLINE, size, color);
+        self.text_mid(t, face, s, x, cy, size, color);
         x
     }
 
     /// `s` centered on (cx, cy).
-    pub fn text_center(&self, t: &Text, face: Face, s: &str, cx: f32, cy: f32, size: f32, color: Color) {
+    pub fn text_center(&self, t: &mut Text, face: Face, s: &str, cx: f32, cy: f32, size: f32, color: Color) {
         let x = cx - t.measure(face, s, size) / 2.0;
-        self.text(t, face, s, x, cy - size * MIDLINE, size, color);
+        self.text_mid(t, face, s, x, cy, size, color);
     }
 }

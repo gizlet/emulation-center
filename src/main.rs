@@ -27,7 +27,7 @@ use canvas::{
 use emulation_center::catalog::{Emulator, Icon, EMULATORS};
 use emulation_center::games::{self, Contents, PlaceKind, Scanner};
 use emulation_center::i18n::{self, fill, Words};
-use emulation_center::jobs::{Center, Entry, StoreState, Task};
+use emulation_center::jobs::{Center, Entry, Shared, StoreState, Task};
 use emulation_center::settings::Settings;
 use emulation_center::{save_dir, store, version, write_open_request};
 use input::{Button, Controls};
@@ -213,7 +213,7 @@ impl App {
         games::places(self.tf2.as_deref()).iter().any(|(_, p)| p == dir)
     }
 
-    fn update(&mut self, c: &Controls, text: &mut Text, time: f64) -> bool {
+    fn update(&mut self, c: &Controls, time: f64) -> bool {
         self.now = time;
         if c.any() {
             self.moved = time;
@@ -221,10 +221,6 @@ impl App {
         if time - self.tf2_checked > 2.0 {
             self.tf2_checked = time;
             self.tf2 = games::detect_tf2();
-        }
-        // The games folder's name may have characters the fonts have not loaded yet.
-        for path in [self.settings.folder.as_deref(), self.tf2.as_deref()].into_iter().flatten() {
-            text.need(&path.to_string_lossy());
         }
         if let Some((_, until)) = &self.notice {
             if time > *until {
@@ -235,14 +231,6 @@ impl App {
             let Screen::Picker(p) = std::mem::replace(&mut self.screen, Screen::Home) else { unreachable!() };
             self.screen = self.update_picker(p, c, time);
             if let Screen::Picker(p) = &mut self.screen {
-                for row in &p.rows {
-                    if let Row::Folder(name) = row {
-                        text.need(name);
-                    }
-                }
-                if let Some(d) = &p.dir {
-                    text.need(&d.to_string_lossy());
-                }
                 for (path, found) in self.scanner.results() {
                     if p.dir.as_ref() == Some(&path) {
                         p.here = Some(found);
@@ -447,7 +435,7 @@ impl App {
 
     /// An action button inside a card, ending at `x_right`. Returns the next one's right edge.
     #[allow(clippy::too_many_arguments)]
-    fn chip(&self, cv: &Canvas, t: &Text, x_right: f32, cy: f32, button: &str, label: &str, primary: bool) -> f32 {
+    fn chip(&self, cv: &Canvas, t: &mut Text, x_right: f32, cy: f32, button: &str, label: &str, primary: bool) -> f32 {
         let h = 30.0;
         let w = 34.0 + t.measure(Face::Bold, label, 14.0) + 14.0;
         let x = x_right - w;
@@ -460,7 +448,7 @@ impl App {
 
     /// A status line with its dot, or a spinner while `busy`.
     #[allow(clippy::too_many_arguments)]
-    fn status_line(&self, cv: &Canvas, t: &Text, s: &str, x: f32, cy: f32, width: f32, color: Color, busy: bool) {
+    fn status_line(&self, cv: &Canvas, t: &mut Text, s: &str, x: f32, cy: f32, width: f32, color: Color, busy: bool) {
         if busy {
             icons::spinner(cv, x + 4.0, cy, 5.5, 2.0, self.now, color);
         } else {
@@ -472,7 +460,7 @@ impl App {
 
     /// The divider and the button hints along the bottom, listed left to right.
     /// Returns the left edge of the first hint.
-    fn footer(&self, cv: &Canvas, t: &Text, items: &[(&str, &str)]) -> f32 {
+    fn footer(&self, cv: &Canvas, t: &mut Text, items: &[(&str, &str)]) -> f32 {
         cv.fill(MARGIN, FOOTER, W - 2.0 * MARGIN, 1.0, 0.0, mix(LINE, BG_BOTTOM, 0.2));
         let cy = (FOOTER + H) / 2.0;
         let r = 9.5;
@@ -485,13 +473,54 @@ impl App {
         x + 20.0
     }
 
-    fn draw(&self, cv: Canvas, t: &Text) {
+    fn prepare_text(&self, text: &mut Text, state: &Shared) {
+        if let Some((notice, _)) = &self.notice {
+            text.need(notice);
+        }
+        match &self.screen {
+            Screen::Picker(picker) => {
+                if let Some(dir) = &picker.dir {
+                    text.need(&dir.to_string_lossy());
+                }
+                for row in picker.rows.iter().skip(picker.first).take(ROWS) {
+                    match row {
+                        Row::Place(_, path) => text.need(&path.to_string_lossy()),
+                        Row::Folder(name) => text.need(name),
+                        Row::Up => {}
+                    }
+                }
+            }
+            Screen::Home | Screen::Opening(_) => {
+                for path in [self.settings.folder.as_deref(), self.tf2.as_deref()].into_iter().flatten() {
+                    text.need(&path.to_string_lossy());
+                }
+                if let Some(error) = &state.error {
+                    text.need(error);
+                }
+                for entry in &state.entries {
+                    if let Some(version) = &entry.installed {
+                        text.need(version);
+                    }
+                    match &entry.store {
+                        StoreState::Ready(release) => text.need(&release.version),
+                        StoreState::Offline(error) => text.need(error),
+                        _ => {}
+                    }
+                    if let Task::Failed(error) = &entry.task {
+                        text.need(error);
+                    }
+                }
+            }
+        }
+    }
+
+    fn draw(&self, cv: Canvas, t: &mut Text, state: &Shared) {
         unsafe { ffi::ClearBackground(BG_BOTTOM) };
         cv.gradient_v(0.0, 0.0, W, H, BG_TOP, BG_BOTTOM);
         // A faint glow behind the content keeps the dark background from looking flat.
         cv.circle_gradient(W * 0.5, -H * 0.15, H * 0.95, alpha(ACCENT, 0.08), alpha(ACCENT, 0.0));
         match &self.screen {
-            Screen::Home | Screen::Opening(_) => self.draw_home(&cv, t),
+            Screen::Home | Screen::Opening(_) => self.draw_home(&cv, t, state),
             Screen::Picker(p) => self.draw_picker(&cv, t, p),
         }
         if let Screen::Opening(i) = &self.screen {
@@ -508,7 +537,7 @@ impl App {
         }
     }
 
-    fn draw_opening(&self, cv: &Canvas, t: &Text, e: &Emulator) {
+    fn draw_opening(&self, cv: &Canvas, t: &mut Text, e: &Emulator) {
         cv.fill(0.0, 0.0, W, H, 0.0, alpha(BG_BOTTOM, 0.82));
         let (w, h) = (300.0, 168.0);
         let (x, y) = ((W - w) / 2.0, (H - h) / 2.0);
@@ -520,9 +549,8 @@ impl App {
         icons::spinner(cv, W / 2.0, y + 142.0, 8.0, 2.5, self.now, ACCENT);
     }
 
-    fn draw_home(&self, cv: &Canvas, t: &Text) {
+    fn draw_home(&self, cv: &Canvas, t: &mut Text, state: &Shared) {
         let w = self.words;
-        let state = self.center.snapshot();
         cv.text(t, Face::Title, w.title, MARGIN + 4.0, 16.0, 26.0, TEXT);
         let subtitle = match &state.error {
             Some(e) => fill(w.cannot_read_apps, &[("e", e)]),
@@ -635,7 +663,7 @@ impl App {
         }
     }
 
-    fn draw_crumbs(&self, cv: &Canvas, t: &Text, p: &Picker, cy: f32) {
+    fn draw_crumbs(&self, cv: &Canvas, t: &mut Text, p: &Picker, cy: f32) {
         let mut x = MARGIN + 4.0;
         let (kind, mut parts) = match &p.dir {
             None => (None, vec![self.words.places.to_string()]),
@@ -649,7 +677,7 @@ impl App {
         }
         let sep = 16.0;
         let room = W - MARGIN - 4.0 - x;
-        let width = |parts: &[String]| -> f32 {
+        let mut width = |parts: &[String]| -> f32 {
             parts.iter().map(|s| t.measure(Face::Bold, s, 14.0)).sum::<f32>() + sep * (parts.len() as f32 - 1.0)
         };
         // Too long: keep the place and the last folders, with an ellipsis between.
@@ -665,7 +693,7 @@ impl App {
         }
         let last = parts.len() - 1;
         for (i, part) in parts.iter().enumerate() {
-            let s = t.fit_start(Face::Bold, part, 14.0, (W - MARGIN - 4.0 - x).max(20.0));
+            let s = t.fit_start(Face::Bold, part, 14.0, W - MARGIN - 4.0 - x);
             let color = if i == last { TEXT } else { DIM };
             x += cv.text_mid(t, Face::Bold, &s, x, cy, 14.0, color);
             if i < last {
@@ -675,7 +703,7 @@ impl App {
         }
     }
 
-    fn draw_picker(&self, cv: &Canvas, t: &Text, p: &Picker) {
+    fn draw_picker(&self, cv: &Canvas, t: &mut Text, p: &Picker) {
         let w = self.words;
         cv.text(t, Face::Title, w.picker_title, MARGIN + 4.0, 16.0, 24.0, TEXT);
         self.draw_crumbs(cv, t, p, 58.0);
@@ -709,7 +737,7 @@ impl App {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn draw_row(&self, cv: &Canvas, t: &Text, p: &Picker, n: usize, y: f32, last: bool, current: &Path) {
+    fn draw_row(&self, cv: &Canvas, t: &mut Text, p: &Picker, n: usize, y: f32, last: bool, current: &Path) {
         let w = self.words;
         let row = &p.rows[n];
         let focused = n == p.focus;
@@ -805,9 +833,7 @@ fn main() {
         ffi::SetExitKey(0);
         ffi::SetTargetFPS(60);
     }
-    let fonts =
-        std::env::var_os("EMULATION_CENTER_ASSETS").map(PathBuf::from).unwrap_or_else(|| "assets".into()).join("fonts");
-    let mut text = Text::load(&fonts, Canvas::now().scale(), &i18n::all_text());
+    let mut text = Text::new(&i18n::all_text());
     let mut app = App {
         words: i18n::words(&lang),
         center: Center::start(store::api(), save.join("downloads")),
@@ -845,13 +871,17 @@ fn main() {
         }
         let (dt, time) = unsafe { (ffi::GetFrameTime(), ffi::GetTime()) };
         controls.poll(dt, time);
-        let keep = app.update(&controls, &mut text, time);
+        let keep = app.update(&controls, time);
+        let state = app.center.snapshot();
+        let canvas = Canvas::now();
+        app.prepare_text(&mut text, &state);
+        canvas.begin_text(&mut text);
         unsafe { ffi::BeginDrawing() };
-        app.draw(Canvas::now(), &text);
+        app.draw(canvas, &mut text, &state);
         unsafe { ffi::EndDrawing() };
         frames += 1;
         if let Some(path) = &capture {
-            let settled = !app.center.snapshot().busy && frames > 10;
+            let settled = !state.busy && frames > 10;
             if settled || time - started > 20.0 {
                 unsafe {
                     let image = ffi::LoadImageFromScreen();
@@ -869,5 +899,6 @@ fn main() {
     // Quitting stops a download in progress (the next install resumes it) and
     // lets an install that has started finish.
     app.center.shutdown();
+    drop(text);
     unsafe { ffi::CloseWindow() };
 }

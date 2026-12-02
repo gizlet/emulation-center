@@ -130,10 +130,11 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "emulation-center"
-version = "0.2.1"
+version = "0.2.6"
 dependencies = [
  "libc",
  "raylib-sys",
+ "rayui",
  "serde",
  "serde_json",
  "sha2",
@@ -287,6 +288,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rayui"
+version = "0.1.1"
+source = "git+https://github.com/gizlet/rayui?tag=v0.1.1#89ac50b742cf081a16bf5d1040c0ad1f6d15097c"
+dependencies = [
+ "libc",
+ "raylib-sys",
+ "ttf-parser",
+]
+
+[[package]]
 name = "regex"
 version = "1.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -408,6 +419,12 @@ dependencies = [
  "quote",
  "unicode-ident",
 ]
+
+[[package]]
+name = "ttf-parser"
+version = "0.25.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
 
 [[package]]
 name = "typenum"
