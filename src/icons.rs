@@ -119,7 +119,7 @@ pub fn spinner(cv: &Canvas, cx: f32, cy: f32, r: f32, thick: f32, time: f64, c: 
 }
 
 /// A face button: a filled circle with its letter.
-pub fn button(cv: &Canvas, t: &Text, label: &str, cx: f32, cy: f32, r: f32, bg: Color, fg: Color) {
+pub fn button(cv: &Canvas, t: &mut Text, label: &str, cx: f32, cy: f32, r: f32, bg: Color, fg: Color) {
     cv.circle(cx, cy, r, bg);
     cv.text_center(t, Face::Bold, label, cx, cy + r * 0.06, r * 1.3, fg);
 }
