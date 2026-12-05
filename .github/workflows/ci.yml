@@ -19,8 +19,12 @@ on:
         default: ''
         type: string
 
-permissions:
-  contents: read
+# PR comments and PR dispatches can both have main as their ref.
+concurrency:
+  group: store-ci-${{ (github.event_name == 'issue_comment' || inputs.pull_request_number != '') && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
 
 jobs:
   start:
@@ -58,7 +62,8 @@ jobs:
         with:
           ref: ${{ needs.start.outputs.head_sha || github.sha }}
           persist-credentials: false
-      - name: Build, test and package
+      - uses: gizlet/.github/.github/actions/version@latest
+      - name: Run scripts/dev.sh package and test with the Gizlet CLI
         run: ./scripts/ci.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -77,25 +82,23 @@ jobs:
     needs: arm64
     if: >-
       !cancelled() && needs.arm64.result == 'success' && (
-        (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag'))
-        || (github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.pull_request_number == ''))
+        github.event_name == 'push'
+        || (github.event_name == 'workflow_dispatch' && inputs.pull_request_number == ''
+            && (github.ref_type == 'tag' || github.ref == 'refs/heads/main')))
     permissions:
       contents: write
       id-token: write
-    uses: gizlet/.github/.github/workflows/store-release.yml@latest
+    uses: gizlet/.github/.github/workflows/store-channels.yml@latest
 
   sources:
     name: Attach notices and corresponding source
-    needs: [arm64, release]
-    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.tag != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: gizlet-sources
@@ -104,18 +107,8 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("gizlet.toml", "rb"))["version"])')
-          tag="v$version"
-          if ! commit=$(gh api "repos/$GH_REPO/commits/refs%2Ftags%2F$tag" --jq .sha 2>/dev/null); then
-            echo "No $tag release; nothing to attach."
-            exit 0
-          fi
-          if [ "$commit" != "$GITHUB_SHA" ]; then
-            echo "$tag was built from $commit, not $GITHUB_SHA; keeping its own sources."
-            exit 0
-          fi
-          gh release upload "$tag" "$RUNNER_TEMP"/gizlet-sources/* --clobber
+          TAG: ${{ needs.release.outputs.tag }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP"/gizlet-sources/* --clobber
 
   finish:
     needs: [start, arm64]
