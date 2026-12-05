@@ -47,10 +47,12 @@ Default keys (from [gizlet-device-input](https://github.com/gizlet/device-input)
 
 ## Build, test and package
 
+Use `./scripts/dev.sh run` or `./scripts/dev.sh build` for the desktop UI, and `./scripts/dev.sh test` for headless unit tests. The Store package targets Gizlet OS only because installing and opening emulators requires its `gizlet` CLI and Linux mount information for the TF2 card.
+
 On ARM64 Linux with Rust, a C compiler with static glibc, Python 3.11+, libclang and squashfs-tools:
 
 ```sh
-./scripts/package.sh                 # tests, builds and writes dist/io.gizlet.emulation-center-<version>-aarch64-unknown-linux-gnu-lite.gzl
+./scripts/dev.sh package             # tests, builds and writes dist/io.gizlet.emulation-center-<version>-aarch64-unknown-linux-gnu-lite.gzl
 cargo build --release --locked --no-default-features --example flow
 sudo tests/e2e.sh dist/io.gizlet.emulation-center-*.gzl target/release/examples/flow
 ```
@@ -67,7 +69,7 @@ The handheld display, controls and real TF2 slot need an R36S to verify.
 
 ## Release
 
-Change `version` in [`gizlet.toml`](gizlet.toml) and merge to `main`. CI builds and tests on GitHub's ARM64 runner, publishes the GitHub Release and the Gizlet Store listing, then attaches `NOTICE.md` and the source archive to the release.
+Every push to `main` publishes a GitHub pre-release and a Gizlet Store dev release at `v<version>-dev.<run number>`. To publish stable, tag a commit in `main` with `v<version>` matching the plain version in [`gizlet.toml`](gizlet.toml). Then raise the base version in a pull request. Gated pull-request builds run the ARM64 tests and produce packages. On both release channels CI attaches the NOTICE and source archive to the published tag.
 
 ## Licenses
 
