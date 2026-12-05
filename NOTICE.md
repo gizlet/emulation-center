@@ -16,9 +16,14 @@ from the Gizlet Store; each of those packages carries its own notices and corres
 | Space Grotesk | SIL Open Font License 1.1 | `licenses/SpaceGrotesk-OFL.txt` |
 | Droid Sans Fallback | Apache License 2.0 | `licenses/DroidSansFallback-LICENSE.txt` |
 
-The fallback fonts are embedded by RayUI v0.1.1 (MIT, `licenses/rayui-MIT.txt`).
-RayUI's source is at https://github.com/gizlet/rayui/tree/v0.1.1.
+The fallback fonts are embedded by RayUI v0.4.1 (MIT, `licenses/rayui-MIT.txt`).
+RayUI's source is at https://github.com/gizlet/rayui/tree/v0.4.1.
 Gizlet Sans is supplied by Gizlet Runtime when available.
+
+## Input
+
+Controls are read through `gizlet-device-input` v1.4.2 (MIT, `licenses/gizlet-device-input-MIT.txt`).
+Its source is at https://github.com/gizlet/device-input/tree/v1.4.2.
 
 ## Runtime
 

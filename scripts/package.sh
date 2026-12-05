@@ -36,16 +36,21 @@ ui=target/release/emulation-center
 python3 scripts/check_elf.py "$ui" "$work/runtime/lib/libc.so.6"
 
 app=$work/app
-rayui_manifest=$(cargo metadata --offline --locked --format-version 1 \
-    --filter-platform aarch64-unknown-linux-gnu --features gizlet-os |
-    python3 -c 'import json, sys; print(next(p["manifest_path"] for p in json.load(sys.stdin)["packages"] if p["name"] == "rayui"))')
-rayui=${rayui_manifest%/*}
+cargo metadata --offline --locked --format-version 1 \
+    --filter-platform aarch64-unknown-linux-gnu --features gizlet-os > "$work/metadata.json"
+pkg_dir() {
+    python3 -c 'import json, os, sys; pkgs = json.load(open(sys.argv[1]))["packages"]; print(os.path.dirname(next(p["manifest_path"] for p in pkgs if p["name"] == sys.argv[2])))' \
+        "$work/metadata.json" "$1"
+}
+rayui=$(pkg_dir rayui)
+device_input=$(pkg_dir gizlet-device-input)
 mkdir -p "$app/bin" "$app/licenses" "$dist/sources"
 install -m 0755 "$work/launch" "$app/bin/emulation-center"
 install -m 0755 app/emulation-center.sh "$app/bin/emulation-center.sh"
 install -m 0755 "$ui" "$app/bin/emulation-center-ui"
 install -m 0644 LICENSE "$app/licenses/emulation-center-MIT.txt"
 install -m 0644 "$rayui/LICENSE" "$app/licenses/rayui-MIT.txt"
+install -m 0644 "$device_input/LICENSE" "$app/licenses/gizlet-device-input-MIT.txt"
 install -m 0644 "$rayui/fonts/Inter-OFL.txt" "$rayui/fonts/SpaceGrotesk-OFL.txt" \
     "$rayui/fonts/DroidSansFallback-LICENSE.txt" "$app/licenses/"
 install -m 0644 NOTICE.md "$app/NOTICE.md"

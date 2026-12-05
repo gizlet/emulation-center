@@ -25,7 +25,7 @@ The center only reads the user's card. The emulators keep their saves and settin
 
 | Path | Holds |
 | --- | --- |
-| `src/main.rs`, `src/text.rs`, `src/input.rs` | The UI: raylib on the 640×480 panel, shared RayUI text rendering, the handheld's controls from evdev |
+| `src/main.rs`, `src/text.rs`, `src/input.rs` | The UI: raylib on the 640×480 panel, shared RayUI text rendering, controls through `gizlet-device-input` |
 | `src/canvas.rs`, `src/icons.rs` | Drawing in the launcher's dark theme, and the vector icons for the emulators, the games folder and the picker's places |
 | `src/jobs.rs` | The background worker: what is installed, what the Store offers, installing and updating |
 | `src/store.rs`, `src/download.rs`, `src/cli.rs` | The Store API, verified downloads, the `gizlet` command |
@@ -43,7 +43,7 @@ Requires Rust and CMake (raylib-sys builds a desktop raylib).
 cargo run --release
 ```
 
-Keys: arrows (D-pad), Enter or K (A), Escape or J (B), I (X), U (Y). Without the `gizlet` command the center shows that it cannot read installed apps; `GIZLET_CLI` names another program. `GIZLET_STORE_API` chooses the Store API instead of the site `gizlet network site` names (or `https://gizlet.io/api` without it), `GIZLET_SAVE_DIR` the save folder (`./save`) and `GIZLET_LANG=zh-CN` Chinese. `EMULATION_CENTER_WINDOW=640x480` sets the window, and `EMULATION_CENTER_CAPTURE=FILE.png` saves one frame once the Store has answered (`EMULATION_CENTER_SCENE=picker` or `picker:DIR`, `EMULATION_CENTER_FOCUS=N`). `EMULATION_CENTER_MOUNTINFO` and `EMULATION_CENTER_SYSFS` replace `/proc/self/mountinfo` and `/sys` for finding the TF2 card. The screenshots above were taken that way on Linux, under Xvfb, with a fixture Store and a mount table presenting `/media/tf2` as an MMC card.
+Default keys (from [gizlet-device-input](https://github.com/gizlet/device-input)): arrows or WASD (D-pad), Space, Enter or K (A), Backspace or J (B), I (X), U (Y), Q and E (L1/R1, page in the folder picker); Escape, Tab and modifier keys stay with the system. `GIZLET_INPUT_CONFIG` loads a custom mapping file, and `GIZLET_SWAP_AB=1` swaps controller A and B when no mapping file is set. Without the `gizlet` command the center shows that it cannot read installed apps; `GIZLET_CLI` names another program. `GIZLET_STORE_API` chooses the Store API instead of the site `gizlet network site` names (or `https://gizlet.io/api` without it), `GIZLET_SAVE_DIR` the save folder (`./save`) and `GIZLET_LANG=zh-CN` Chinese. `EMULATION_CENTER_WINDOW=640x480` sets the window, and `EMULATION_CENTER_CAPTURE=FILE.png` saves one frame once the Store has answered (`EMULATION_CENTER_SCENE=picker` or `picker:DIR`, `EMULATION_CENTER_FOCUS=N`). `EMULATION_CENTER_MOUNTINFO` and `EMULATION_CENTER_SYSFS` replace `/proc/self/mountinfo` and `/sys` for finding the TF2 card. The screenshots above were taken that way on Linux, under Xvfb, with a fixture Store and a mount table presenting `/media/tf2` as an MMC card.
 
 ## Build, test and package
 
@@ -59,7 +59,7 @@ sudo tests/e2e.sh dist/io.gizlet.emulation-center-*.gzl target/release/examples/
 
 The end-to-end test uses the real `gizlet` command from the Gizlet OS v0.3.1 Launcher release. It installs the center's package and runs it with `gizlet run`, with [`examples/flow.rs`](examples/flow.rs) standing in for the UI and taking a player's steps through the same code. A wrapper around that command answers `gizlet network site` with the fixture Store's address, as a newer system does, so the center finds the Store from the system's site rather than `GIZLET_STORE_API`. It installs a RetroArch stand-in from that fixture Store, sees an update published and installs it, and refuses a PPSSPP stand-in whose download fails its checksum. It then chooses a folder on a FAT card image mounted as the user's card, which holds one synthetic file, and opens the emulator there. The test checks that the emulator was opened with that folder, found the file and was updated. The emulator packages in that test are small stand-ins; the real ones are tested in their repositories.
 
-The center uses [RayUI v0.1.1](https://github.com/gizlet/rayui/releases/tag/v0.1.1) to measure and draw text. The Runtime runner sets `GIZLET_FONT_DIR` to its copy of Gizlet Sans Regular and Bold. Older Runtimes without the font pair use RayUI's embedded faces. To exercise both paths on a desktop, run at `640x480` once with `GIZLET_FONT_DIR` pointing to a released Runtime's `share/fonts` and once with it unset.
+The center uses [RayUI v0.4.1](https://github.com/gizlet/rayui/tree/v0.4.1) to measure and draw text and [gizlet-device-input v1.4.2](https://github.com/gizlet/device-input/tree/v1.4.2) for keyboard, gamepad and Gizlet OS evdev controls. The Runtime runner sets `GIZLET_FONT_DIR` to its copy of Gizlet Sans Regular and Bold. Older Runtimes without the font pair use RayUI's embedded faces. To exercise both paths on a desktop, run at `640x480` once with `GIZLET_FONT_DIR` pointing to a released Runtime's `share/fonts` and once with it unset.
 
 Run `cargo test --locked --bin emulation-center -- --ignored` in each environment to check dynamic glyph loading and truncation with a desktop raylib display (for example, under `xvfb-run` on Linux).
 
@@ -71,4 +71,4 @@ Change `version` in [`gizlet.toml`](gizlet.toml) and merge to `main`. CI builds 
 
 ## Licenses
 
-Emulation Center and RayUI are under the MIT License. RayUI embeds Inter and Space Grotesk (SIL Open Font License 1.1) and Droid Sans Fallback (Apache License 2.0). The package's `licenses/` includes their licenses. The icon and cover in `store/` were made for this app.
+Emulation Center, RayUI and `gizlet-device-input` are under the MIT License. RayUI embeds Inter and Space Grotesk (SIL Open Font License 1.1) and Droid Sans Fallback (Apache License 2.0). The package's `licenses/` includes their licenses. The icon and cover in `store/` were made for this app.

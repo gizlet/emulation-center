@@ -6,7 +6,7 @@
 //! `gizlet run` and brings the center back when it exits.
 //!
 //! Environment:
-//! - `GIZLET_SAVE_DIR`, `GIZLET_LANG`, `GIZLET_SWAP_AB`: as `gizlet run` sets them.
+//! - `GIZLET_SAVE_DIR`, `GIZLET_LANG`, `GIZLET_INPUT_CONFIG`, `GIZLET_SWAP_AB`: as `gizlet run` sets them.
 //! - `GIZLET_STORE_API`: the Gizlet Store API; by default the `/api` of the
 //!   site `gizlet network site` names, or https://gizlet.io/api.
 //! - `GIZLET_CLI`: the `gizlet` command (`gizlet` on the PATH).
@@ -834,6 +834,7 @@ fn main() {
         ffi::SetExitKey(0);
         ffi::SetTargetFPS(60);
     }
+    let mut controls = Controls::new();
     let mut text = Text::new(&i18n::all_text());
     let mut app = App {
         words: i18n::words(&lang),
@@ -846,7 +847,7 @@ fn main() {
         focus: std::env::var("EMULATION_CENTER_FOCUS").ok().and_then(|f| f.parse().ok()).unwrap_or(0).min(GAMES_ROW),
         screen: Screen::Home,
         notice: None,
-        swap_ab: std::env::var("GIZLET_SWAP_AB").is_ok_and(|v| v == "1"),
+        swap_ab: controls.swap_ab(),
         now: 0.0,
         moved: -10.0,
     };
@@ -863,7 +864,6 @@ fn main() {
         }
         _ => {}
     }
-    let mut controls = Controls::new();
     let mut frames = 0u32;
     let started = unsafe { ffi::GetTime() };
     loop {
