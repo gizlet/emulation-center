@@ -1,6 +1,7 @@
 //! The `gizlet` command, through its documented subcommands: `target` for
-//! the packages this device takes, `list` for what is installed, `install`
-//! for a downloaded package. `GIZLET_CLI` names another program (tests).
+//! the packages this device takes, `network site` for the Gizlet site it
+//! uses, `list` for what is installed, `install` for a downloaded package.
+//! `GIZLET_CLI` names another program (tests).
 
 use std::collections::HashMap;
 #[cfg(unix)]
@@ -39,6 +40,23 @@ pub fn parse_target(out: &str) -> Option<Target> {
 pub fn target() -> Result<Target, String> {
     let out = run(Command::new(program()).arg("target"))?;
     parse_target(&out).ok_or_else(|| format!("unexpected output from gizlet target: {out:?}"))
+}
+
+/// `gizlet network site` prints one origin, such as `https://gizlet.cc`:
+/// scheme and host, no path or trailing slash.
+pub fn parse_site(out: &str) -> Option<String> {
+    let origin = out.trim();
+    let host = origin.strip_prefix("https://").or_else(|| origin.strip_prefix("http://"))?;
+    let host_byte = |b: u8| b.is_ascii_alphanumeric() || b"-.:[]".contains(&b);
+    (!host.is_empty() && host.bytes().all(host_byte)).then(|| origin.to_string())
+}
+
+/// The Gizlet site this handheld uses, as chosen in Settings → Network →
+/// Gizlet services: a mirror such as `https://gizlet.cc`, or
+/// `https://gizlet.io`. Gizlet OS before v0.4.47 has no such command.
+pub fn site() -> Result<String, String> {
+    let out = run(Command::new(program()).args(["network", "site"]))?;
+    parse_site(&out).ok_or_else(|| format!("unexpected output from gizlet network site: {out:?}"))
 }
 
 /// `gizlet list` prints one installed app per line: ID, version and name,
@@ -80,5 +98,26 @@ mod tests {
         let list = parse_list("io.gizlet.retroarch\t1.22.2.1\tRetroArch\nio.gizlet.browser\t0.1.2\tBrowser\n\n");
         assert_eq!(list.get("io.gizlet.retroarch").map(String::as_str), Some("1.22.2.1"));
         assert_eq!(list.len(), 2);
+    }
+
+    #[test]
+    fn reads_the_site_origin() {
+        assert_eq!(parse_site("https://gizlet.cc\n").as_deref(), Some("https://gizlet.cc"));
+        assert_eq!(parse_site("https://gizlet.io").as_deref(), Some("https://gizlet.io"));
+        assert_eq!(parse_site("http://127.0.0.1:8080\n").as_deref(), Some("http://127.0.0.1:8080"));
+        for bad in [
+            "",
+            "\n",
+            "gizlet.cc",
+            "https://",
+            "https://gizlet.cc/",
+            "https://gizlet.cc/api",
+            "https://gizlet.cc?x",
+            "https://user@gizlet.cc",
+            "ftp://gizlet.cc",
+            "https://gizlet.cc\nhttps://x",
+        ] {
+            assert_eq!(parse_site(bad), None, "{bad:?}");
+        }
     }
 }

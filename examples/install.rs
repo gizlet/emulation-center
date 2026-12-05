@@ -1,12 +1,12 @@
 //! Installs or updates one emulator from the Gizlet Store the way the center
 //! does, without a display: `cargo run --no-default-features --example
-//! install -- retroarch` (or `ppsspp`). It uses `GIZLET_STORE_API`,
+//! install -- retroarch` (or `ppsspp`). It finds the Store and uses
 //! `GIZLET_CLI` and `GIZLET_SAVE_DIR` like the center, and prints what the
 //! Store offers, what is installed and how the install went.
 
 use emulation_center::catalog::EMULATORS;
 use emulation_center::jobs::{Center, Task};
-use emulation_center::{save_dir, store};
+use emulation_center::save_dir;
 use std::time::{Duration, Instant};
 
 fn main() {
@@ -15,7 +15,7 @@ fn main() {
         eprintln!("usage: install retroarch|ppsspp");
         std::process::exit(2);
     };
-    let center = Center::start(store::api(), save_dir().join("downloads"));
+    let center = Center::start(save_dir().join("downloads"));
     let settle = || {
         let deadline = Instant::now() + Duration::from_secs(1800);
         std::thread::sleep(Duration::from_millis(200));

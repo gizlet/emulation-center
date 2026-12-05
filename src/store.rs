@@ -1,16 +1,35 @@
 //! Gizlet Store lookups: which release of a gizlet to install on this
 //! device, at `GET /v1/gizlets/github.com/<owner>/<repo>/install`. The API is
-//! `GIZLET_STORE_API`, or https://gizlet.io/api. Requests go through curl,
-//! which Gizlet OS includes with its CA certificates.
+//! `GIZLET_STORE_API`, or the `/api` of the Gizlet site the handheld uses
+//! (`gizlet network site`, which follows the region and mirror chosen in
+//! Settings), or https://gizlet.io/api on a Gizlet OS without that command.
+//! The Store's answer links the package on the same site, so downloads use
+//! the mirror too. Requests go through curl, which Gizlet OS includes with
+//! its CA certificates.
 
-use crate::cli::Target;
+use crate::cli::{self, Target};
 use serde::Deserialize;
 use std::process::Command;
 
 pub const DEFAULT_API: &str = "https://gizlet.io/api";
 
+/// The Store API to ask now. Asking the system can take a moment when its
+/// region lookup has expired, so call this off the UI thread.
 pub fn api() -> String {
-    std::env::var("GIZLET_STORE_API").unwrap_or_else(|_| DEFAULT_API.into()).trim_end_matches('/').to_string()
+    choose_api(std::env::var("GIZLET_STORE_API").ok(), cli::site)
+}
+
+fn choose_api(configured: Option<String>, site: impl FnOnce() -> Result<String, String>) -> String {
+    if let Some(api) = configured.map(|a| a.trim().trim_end_matches('/').to_string()).filter(|a| !a.is_empty()) {
+        return api;
+    }
+    match site() {
+        Ok(origin) => format!("{origin}/api"),
+        Err(e) => {
+            eprintln!("emulation-center: no Gizlet site from the system ({e}); using {DEFAULT_API}");
+            DEFAULT_API.into()
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -143,6 +162,17 @@ mod tests {
             format!(r#"{{"version":"1","package":{{"file":"../a.gzl","size":1,"sha256":"{SHA}","url":"https://x"}}}}"#);
         assert_eq!(parse(200, &escaping), Lookup::NotReady);
         assert!(matches!(parse(500, "oops"), Lookup::Error(_)));
+    }
+
+    #[test]
+    fn asks_the_site_the_handheld_uses() {
+        let unused = || -> Result<String, String> { panic!("the system was asked") };
+        assert_eq!(choose_api(Some("http://127.0.0.1:8080/".into()), unused), "http://127.0.0.1:8080");
+        let mirror = || Ok("https://gizlet.cc".into());
+        assert_eq!(choose_api(None, mirror), "https://gizlet.cc/api");
+        assert_eq!(choose_api(Some(" ".into()), mirror), "https://gizlet.cc/api");
+        let old_os = || Err("unknown command".into());
+        assert_eq!(choose_api(None, old_os), DEFAULT_API);
     }
 
     #[test]

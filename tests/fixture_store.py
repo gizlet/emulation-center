@@ -1,8 +1,10 @@
 """A stand-in Gizlet Store for the end-to-end test.
 
-GET /v1/gizlets/github.com/<owner>/<repo>/install answers with
+GET /api/v1/gizlets/github.com/<owner>/<repo>/install answers with
 ROOT/<owner>__<repo>.json, or 404 as the Store does for a repository with no
-release; /files/<name> serves ROOT/files/<name>. Usage: fixture_store.py ROOT PORT"""
+release; /files/<name> serves ROOT/files/<name>. The API is under /api, as on
+gizlet.io and its mirrors, so a client that does not add /api to the site
+finds nothing. Usage: fixture_store.py ROOT PORT"""
 
 import http.server
 import json
@@ -11,7 +13,7 @@ from pathlib import Path
 
 root = Path(sys.argv[1])
 port = int(sys.argv[2])
-PREFIX = "/v1/gizlets/github.com/"
+PREFIX = "/api/v1/gizlets/github.com/"
 
 
 class Handler(http.server.BaseHTTPRequestHandler):

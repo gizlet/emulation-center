@@ -81,7 +81,7 @@ pub struct Center {
 impl Center {
     /// Starts the worker, which reads the installed versions and the Store
     /// at once. Packages are downloaded into `downloads`.
-    pub fn start(api: String, downloads: PathBuf) -> Center {
+    pub fn start(downloads: PathBuf) -> Center {
         let shared = Arc::new(Mutex::new(Shared {
             entries: EMULATORS
                 .iter()
@@ -95,7 +95,7 @@ impl Center {
         let quitting = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::channel();
         let worker =
-            Worker { shared: shared.clone(), progress: progress.clone(), quitting: quitting.clone(), api, downloads };
+            Worker { shared: shared.clone(), progress: progress.clone(), quitting: quitting.clone(), downloads };
         std::thread::spawn(move || {
             for command in rx {
                 worker.shared.lock().unwrap().busy = true;
@@ -148,7 +148,6 @@ struct Worker {
     shared: Arc<Mutex<Shared>>,
     progress: Arc<Progress>,
     quitting: Arc<AtomicBool>,
-    api: String,
     downloads: PathBuf,
 }
 
@@ -180,12 +179,14 @@ impl Worker {
         }
     }
 
-    fn lookup(&self, i: usize) -> StoreState {
+    /// Asks the Store at `api` (`store::api()`, resolved once per job so a
+    /// change of site in Settings applies the next time the center checks).
+    fn lookup(&self, api: &str, i: usize) -> StoreState {
         let target = match self.target() {
             Ok(t) => t,
             Err(e) => return StoreState::Offline(e),
         };
-        match store::lookup(&self.api, EMULATORS[i].repo, &target) {
+        match store::lookup(api, EMULATORS[i].repo, &target) {
             Lookup::Ready(r) => StoreState::Ready(r),
             Lookup::NotReady => StoreState::NotReady,
             Lookup::Missing => StoreState::Missing,
@@ -201,14 +202,15 @@ impl Worker {
             }
         }
         self.read_installed();
+        let api = store::api();
         for i in 0..EMULATORS.len() {
-            let state = self.lookup(i);
+            let state = self.lookup(&api, i);
             self.shared.lock().unwrap().entries[i].store = state;
         }
     }
 
     fn install(&self, i: usize) {
-        let state = self.lookup(i);
+        let state = self.lookup(&store::api(), i);
         self.shared.lock().unwrap().entries[i].store = state.clone();
         let StoreState::Ready(release) = state else {
             let why = match state {

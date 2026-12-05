@@ -7,7 +7,8 @@
 //!
 //! Environment:
 //! - `GIZLET_SAVE_DIR`, `GIZLET_LANG`, `GIZLET_SWAP_AB`: as `gizlet run` sets them.
-//! - `GIZLET_STORE_API`: the Gizlet Store API (https://gizlet.io/api).
+//! - `GIZLET_STORE_API`: the Gizlet Store API; by default the `/api` of the
+//!   site `gizlet network site` names, or https://gizlet.io/api.
 //! - `GIZLET_CLI`: the `gizlet` command (`gizlet` on the PATH).
 //! - `EMULATION_CENTER_WINDOW=WxH`: the desktop window size (1280x960).
 //! - `EMULATION_CENTER_CAPTURE=FILE.png`: render the screen once the Store has
@@ -29,7 +30,7 @@ use emulation_center::games::{self, Contents, PlaceKind, Scanner};
 use emulation_center::i18n::{self, fill, Words};
 use emulation_center::jobs::{Center, Entry, Shared, StoreState, Task};
 use emulation_center::settings::Settings;
-use emulation_center::{save_dir, store, version, write_open_request};
+use emulation_center::{save_dir, version, write_open_request};
 use input::{Button, Controls};
 use raylib_sys::{self as ffi, Color, ConfigFlags as F};
 use std::ffi::CString;
@@ -836,7 +837,7 @@ fn main() {
     let mut text = Text::new(&i18n::all_text());
     let mut app = App {
         words: i18n::words(&lang),
-        center: Center::start(store::api(), save.join("downloads")),
+        center: Center::start(save.join("downloads")),
         scanner: Scanner::start(),
         settings: Settings::load(&save),
         save,
