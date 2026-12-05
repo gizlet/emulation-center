@@ -1,7 +1,7 @@
 #!/bin/sh
 # The normal flow with the real gizlet command, run as root on ARM64 Linux:
 # install Emulation Center from its .gzl, then, through `gizlet run`, install
-# an emulator from a fixture Store, update it, refuse a corrupted download,
+# an emulator from a fixture Store, found as the system's Gizlet site, update it, refuse a corrupted download,
 # choose the folder on a user's FAT card and open the emulator there. The
 # emulators are small test packages; the card holds one synthetic file.
 #
@@ -29,14 +29,29 @@ echo "95e6a731acd98889bd533e26a1accc3aa79dc89f0d80e9b5cf56cd5ae32ede94  $bundle"
 signature=$(head -c 8 "$bundle" | sed 's/^0*//')
 mkdir "$work/launcher"
 tail -c "+$((9 + signature + 1))" "$bundle" | tar -x -f - -C "$work/launcher" bin/cli
-export GIZLET_CLI="$work/launcher/bin/cli"
 export GIZLET_PREFIX="$work/prefix"
-[ "$("$GIZLET_CLI" target)" = "aarch64-unknown-linux-gnu lite" ]
+[ "$("$work/launcher/bin/cli" target)" = "aarch64-unknown-linux-gnu lite" ]
 
-# A fixture Store: a RetroArch stand-in at 1.0.0, and a PPSSPP stand-in
-# whose download does not match its checksum.
+# A fixture Store at site, its API under /api as on gizlet.io: a RetroArch
+# stand-in at 1.0.0, and a PPSSPP stand-in whose download does not match its
+# checksum. The v0.3.1 command has no `gizlet network site`, so a wrapper
+# answers it with the fixture's address, as Gizlet OS v0.4.47 and later answer
+# with the site chosen in Settings; GIZLET_STORE_API stays unset, so the
+# center has to find the Store that way.
 port=18$(( $$ % 900 + 100 ))
-export GIZLET_STORE_API="http://127.0.0.1:$port"
+site="http://127.0.0.1:$port"
+unset GIZLET_STORE_API
+cat > "$work/gizlet" <<EOF
+#!/bin/sh
+if [ "\$*" = 'network site' ]; then
+    echo '$site'
+    exit 0
+fi
+exec '$work/launcher/bin/cli' "\$@"
+EOF
+chmod 0755 "$work/gizlet"
+export GIZLET_CLI="$work/gizlet"
+[ "$("$GIZLET_CLI" network site)" = "$site" ]
 cc -static -O2 -s "$root/app/launch.c" -o "$work/launch"
 emulator() {
     dir=$work/build/$1-$2
@@ -57,14 +72,14 @@ echo "args: $*" >> "$log"
 [ "$1" = --games ] && ls -1 "$2" >> "$log"
 EOF
     chmod 0755 "$dir/bin/launch.sh"
-    python3 "$here/make_package.py" "io.gizlet.$1" "$2" "$dir" "$work/store/files" "$GIZLET_STORE_API" "$work/store/gizlet__$1.json" ${3:-}
+    python3 "$here/make_package.py" "io.gizlet.$1" "$2" "$dir" "$work/store/files" "$site" "$work/store/gizlet__$1.json" ${3:-}
 }
 emulator retroarch 1.0.0
 emulator ppsspp 1.0.0 --corrupt
 cat > "$work/publish-update" <<EOF
 #!/bin/sh
 exec python3 "$here/make_package.py" io.gizlet.retroarch 1.0.1 "$work/build/retroarch-1.0.0" \
-    "$work/store/files" "$GIZLET_STORE_API" "$work/store/gizlet__retroarch.json"
+    "$work/store/files" "$site" "$work/store/gizlet__retroarch.json"
 EOF
 chmod 0755 "$work/publish-update"
 python3 "$here/fixture_store.py" "$work/store" "$port" &
@@ -148,5 +163,5 @@ if pgrep -x -f 'sleep 3141' >/dev/null; then
     exit 1
 fi
 rm "$saves/io.gizlet.retroarch/hang"
-echo 'e2e: installed, updated, refused a corrupted download, found the TF2 card and opened the emulator there and in a chosen folder'
+echo 'e2e: found the Store at the site gizlet network site named, installed, updated, refused a corrupted download, found the TF2 card and opened the emulator there and in a chosen folder'
 echo 'e2e: ending the center while an emulator runs ends the emulator too'

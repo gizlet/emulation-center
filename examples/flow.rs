@@ -15,7 +15,7 @@
 use emulation_center::catalog::EMULATORS;
 use emulation_center::jobs::{Center, Shared, StoreState, Task};
 use emulation_center::settings::Settings;
-use emulation_center::{cli, games, save_dir, store, write_open_request};
+use emulation_center::{cli, games, save_dir, write_open_request};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -63,7 +63,7 @@ fn main() {
             return;
         }
     }
-    let center = Center::start(store::api(), save.join("downloads"));
+    let center = Center::start(save.join("downloads"));
     let retroarch = 0;
     let ppsspp = 1;
     assert_eq!(EMULATORS[retroarch].id, "io.gizlet.retroarch");
