@@ -101,6 +101,18 @@ pub fn remove_others(release: &Release, dir: &Path) {
     }
 }
 
+/// Removes every package download in `dir`, finished or partial.
+pub fn remove_packages(dir: &Path) {
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.ends_with(".gzl") || name.ends_with(".gzl.part") {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
 pub enum Stage {
     Downloading,
     Verifying,

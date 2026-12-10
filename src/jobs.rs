@@ -1,9 +1,14 @@
 //! The center's background work, one job at a time on a worker thread so
 //! the UI keeps drawing: reading what is installed and what the Store
 //! offers, and installing or updating an emulator.
+//!
+//! Running as root (Gizlet OS that runs apps as root), the center downloads
+//! and checks the package itself, then `gizlet install` installs the file.
+//! Running as its own user, it asks the system with `gizlet store install`
+//! or `gizlet store upgrade`, which installs once the player confirms.
 
 use crate::catalog::EMULATORS;
-use crate::cli::{self, Target};
+use crate::cli::{self, StoreFailure, StoreProgress, Target};
 use crate::download::{self, Progress, Stage};
 use crate::store::{self, Lookup, Release};
 use crate::version::is_newer;
@@ -27,11 +32,16 @@ pub enum StoreState {
 pub enum Task {
     Idle,
     Waiting,
+    /// Asked the system to install, which first asks the player on screen.
+    Requesting,
     Downloading,
     Verifying,
     Installing,
     Failed(String),
     Installed(String),
+    /// The system will ask the player on the Home screen (`gizlet` exited
+    /// with [`cli::DEFERRED`]).
+    Deferred,
 }
 
 #[derive(Clone, Debug)]
@@ -53,7 +63,7 @@ impl Entry {
     }
 
     pub fn working(&self) -> bool {
-        matches!(self.task, Task::Waiting | Task::Downloading | Task::Verifying | Task::Installing)
+        matches!(self.task, Task::Waiting | Task::Requesting | Task::Downloading | Task::Verifying | Task::Installing)
     }
 }
 
@@ -220,6 +230,9 @@ impl Worker {
             };
             return self.set_task(i, Task::Failed(why));
         };
+        if cli::unprivileged() {
+            return self.install_through_system(i, &release);
+        }
         // Older downloads are no longer needed; a partial one of this release
         // is resumed, so the bytes it holds count as already found.
         download::remove_others(&release, &self.downloads);
@@ -261,5 +274,53 @@ impl Worker {
             Ok(()) => self.set_task(i, Task::Installed(release.version)),
             Err(e) => self.set_task(i, Task::Failed(e)),
         }
+    }
+
+    /// Installs or updates emulator `i` through the system, without root.
+    /// An emulator installed from the Store is updated with `gizlet store
+    /// upgrade ID`. Anything else, including a copy an older center installed
+    /// from a file, gets `gizlet store install LINK`, which replaces it and
+    /// lets the Store update it from then on. The system asks the player
+    /// first, so this can wait as long as the player takes.
+    fn install_through_system(&self, i: usize, release: &Release) {
+        let emulator = &EMULATORS[i];
+        // Packages an older center downloaded while it ran as root.
+        download::remove_packages(&self.downloads);
+        let installed = {
+            let mut shared = self.shared.lock().unwrap();
+            if self.quitting.load(Ordering::SeqCst) {
+                shared.entries[i].task = Task::Failed("stopped".into());
+                return;
+            }
+            shared.entries[i].task = Task::Requesting;
+            shared.entries[i].installed.is_some()
+        };
+        let upgrade = installed && cli::store_updates().is_ok_and(|ids| ids.contains(emulator.id));
+        self.progress.done.store(0, Ordering::Relaxed);
+        self.progress.total.store(100, Ordering::Relaxed);
+        let mut progress = |p: StoreProgress| match p {
+            StoreProgress::Downloading(percent) => {
+                self.progress.done.store(percent.into(), Ordering::Relaxed);
+                self.set_task(i, Task::Downloading);
+            }
+            StoreProgress::Installing => self.set_task(i, Task::Installing),
+        };
+        let log = self.downloads.join("store.log");
+        let result = if upgrade {
+            cli::store_upgrade(emulator.id, &log, &mut progress)
+        } else {
+            cli::store_install(emulator.repo, &log, &mut progress)
+        };
+        self.read_installed();
+        let task = match result {
+            Ok(()) => {
+                // The channel the system follows for it decides the version.
+                let now = self.shared.lock().unwrap().entries[i].installed.clone();
+                Task::Installed(now.unwrap_or_else(|| release.version.clone()))
+            }
+            Err(StoreFailure::Deferred) => Task::Deferred,
+            Err(StoreFailure::Refused(e)) => Task::Failed(e),
+        };
+        self.set_task(i, task);
     }
 }

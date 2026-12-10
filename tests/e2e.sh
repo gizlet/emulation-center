@@ -4,14 +4,18 @@
 # an emulator from a fixture Store, found as the system's Gizlet site, update it, refuse a corrupted download,
 # choose the folder on a user's FAT card and open the emulator there. The
 # emulators are small test packages; the card holds one synthetic file.
+# Last, tests/unprivileged.sh runs the center as nobody, as a Gizlet OS that
+# runs apps as their own users does, where it installs through the system.
 #
-#   tests/e2e.sh dist/io.gizlet.emulation-center-VERSION-...gzl target/release/examples/flow
+#   tests/e2e.sh dist/io.gizlet.emulation-center-VERSION-...gzl target/release/examples/flow \
+#       target/release/examples/unprivileged
 set -eu
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 root=$(dirname "$here")
 center_package=$(realpath "$1")
 flow=$(realpath "$2")
+unprivileged=$(realpath "$3")
 [ "$(id -u)" -eq 0 ] || { echo 'Run as root: it mounts a test card.' >&2; exit 1; }
 work=$(mktemp -d)
 server=
@@ -165,3 +169,6 @@ fi
 rm "$saves/io.gizlet.retroarch/hang"
 echo 'e2e: found the Store at the site gizlet network site named, installed, updated, refused a corrupted download, found the TF2 card and opened the emulator there and in a chosen folder'
 echo 'e2e: ending the center while an emulator runs ends the emulator too'
+
+"$here/unprivileged.sh" "$unprivileged"
+echo 'e2e: without root, the center installed and updated through gizlet store, and showed a deferred and a refused install'

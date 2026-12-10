@@ -356,6 +356,8 @@ impl App {
         let pct = format!("{}", (progress * 100.0).round() as u32);
         match &e.task {
             Task::Waiting => return (w.waiting.into(), ACCENT),
+            Task::Requesting => return (w.requesting.into(), ACCENT),
+            Task::Deferred => return (w.deferred.into(), WARM),
             Task::Downloading => return (fill(w.downloading, &[("p", &pct)]), ACCENT),
             Task::Verifying => return (fill(w.verifying, &[("p", &pct)]), ACCENT),
             Task::Installing => return (w.installing.into(), ACCENT),
