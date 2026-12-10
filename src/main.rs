@@ -30,7 +30,7 @@ use emulation_center::games::{self, Contents, PlaceKind, Scanner};
 use emulation_center::i18n::{self, fill, Words};
 use emulation_center::jobs::{Center, Entry, Shared, StoreState, Task};
 use emulation_center::settings::Settings;
-use emulation_center::{save_dir, version, write_open_request};
+use emulation_center::{save_dir, write_open_request};
 use input::{Button, Controls};
 use raylib_sys::{self as ffi, Color, ConfigFlags as F};
 use std::ffi::CString;
@@ -291,7 +291,7 @@ impl App {
             } else if matches!(entry.store, StoreState::Offline(_) | StoreState::NotReady | StoreState::Missing) {
                 self.center.refresh();
             }
-        } else if c.pressed(Button::X) && entry.offer().is_some() {
+        } else if c.pressed(Button::X) && entry.update_version().is_some() {
             self.center.install(i);
         }
         true
@@ -364,10 +364,10 @@ impl App {
             Task::Failed(err) => return (fill(w.failed, &[("e", err)]), DANGER),
             Task::Installed(_) | Task::Idle => {}
         }
+        if let (Some(v), Some(update)) = (&e.installed, e.update_version()) {
+            return (format!("{} · {}", fill(w.installed, &[("v", v)]), fill(w.update_to, &[("v", update)])), WARM);
+        }
         match (&e.installed, &e.store) {
-            (Some(v), StoreState::Ready(r)) if version::is_newer(&r.version, v) => {
-                (format!("{} · {}", fill(w.installed, &[("v", v)]), fill(w.update_to, &[("v", &r.version)])), WARM)
-            }
             (Some(v), StoreState::Ready(_)) => {
                 (format!("{} · {}", fill(w.installed, &[("v", v)]), w.up_to_date), SUCCESS)
             }
@@ -501,7 +501,7 @@ impl App {
                     text.need(error);
                 }
                 for entry in &state.entries {
-                    if let Some(version) = &entry.installed {
+                    for version in [&entry.installed, &entry.system_update].into_iter().flatten() {
                         text.need(version);
                     }
                     match &entry.store {
@@ -587,7 +587,7 @@ impl App {
                 if let Some(label) = primary {
                     x = self.chip(cv, t, x, y + 30.0, "A", label, true);
                 }
-                if entry.installed.is_some() && offer.is_some() {
+                if entry.update_version().is_some() {
                     x = self.chip(cv, t, x, y + 30.0, "X", w.update, false);
                 }
                 name_right = x;

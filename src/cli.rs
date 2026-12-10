@@ -4,7 +4,7 @@
 //! and `store install|upgrade|updates` on a Gizlet OS where apps no longer
 //! run as root. `GIZLET_CLI` names another program (tests).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 #[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::path::Path;
@@ -215,19 +215,22 @@ pub fn store_command(
 }
 
 /// `gizlet store updates` prints one line per update for what was installed
-/// from the Store: ID, `INSTALLED -> VERSION` and name, separated by tabs.
-/// Returns the IDs.
-pub fn parse_updates(out: &str) -> HashSet<String> {
+/// from the Store, on the channel the system follows for it: ID,
+/// `INSTALLED -> VERSION` and name, separated by tabs. Returns each ID's
+/// VERSION.
+pub fn parse_updates(out: &str) -> HashMap<String, String> {
     out.lines()
         .filter_map(|line| {
             let mut fields = line.split('\t');
             let id = fields.next()?.trim();
-            (!id.is_empty() && fields.next()?.contains(" -> ")).then(|| id.to_string())
+            let (_, version) = fields.next()?.split_once(" -> ")?;
+            let version = version.trim();
+            (!id.is_empty() && !version.is_empty() && version != "-").then(|| (id.to_string(), version.to_string()))
         })
         .collect()
 }
 
-pub fn store_updates() -> Result<HashSet<String>, String> {
+pub fn store_updates() -> Result<HashMap<String, String>, String> {
     run(Command::new(program()).args(["store", "updates"])).map(|out| parse_updates(&out))
 }
 
@@ -261,7 +264,8 @@ mod tests {
         assert_eq!(message("\rinstalling\n"), "");
         let updates = "io.gizlet.retroarch\t1.0.0 -> 1.0.1\tRetroArch\nio.gizlet.ppsspp\t1.1-dev.2 -> 1.0\tPPSSPP\tback to stable\n";
         let updates = parse_updates(updates);
-        assert!(updates.contains("io.gizlet.retroarch") && updates.contains("io.gizlet.ppsspp"));
+        assert_eq!(updates.get("io.gizlet.retroarch").map(String::as_str), Some("1.0.1"));
+        assert_eq!(updates.get("io.gizlet.ppsspp").map(String::as_str), Some("1.0"));
         assert_eq!(updates.len(), 2);
         assert!(parse_updates("everything from the Store is up to date\n").is_empty());
     }

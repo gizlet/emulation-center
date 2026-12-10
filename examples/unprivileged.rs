@@ -13,6 +13,10 @@
 //! 4. Updates RetroArch, installed from the Store now, with `store upgrade`.
 //! 5. Updates PPSSPP, which an older center installed from a file, with
 //!    `store install`, and drops the download that center left behind.
+//! 6. With RetroArch on the dev channel, which the player chose in the
+//!    Launcher (`FLOW_STUB/dev-retroarch`), offers and installs the dev
+//!    update the system reports, which the Store's stable release does not
+//!    show.
 
 use emulation_center::catalog::EMULATORS;
 use emulation_center::jobs::{Center, Shared, StoreState, Task};
@@ -136,6 +140,18 @@ fn main() {
     assert_eq!(s.entries[ppsspp].task, Task::Installed("1.0.0".into()), "{s:?}");
     assert_eq!(s.entries[ppsspp].installed.as_deref(), Some("1.0.0"));
 
+    step(6, "RetroArch follows the dev channel; updating to the system's 1.0.2-dev.1");
+    std::fs::write(stub.join("dev-retroarch"), "1.0.2-dev.1\n").unwrap();
+    center.refresh();
+    let s = settle(&center);
+    assert!(s.entries[retroarch].offer().is_none(), "{s:?}");
+    assert_eq!(s.entries[retroarch].update_version(), Some("1.0.2-dev.1"), "{s:?}");
+    assert_eq!(s.entries[ppsspp].update_version(), None, "{s:?}");
+    assert!(center.install(retroarch));
+    let s = settle(&center);
+    assert_eq!(s.entries[retroarch].task, Task::Installed("1.0.2-dev.1".into()), "{s:?}");
+    assert_eq!(s.entries[retroarch].update_version(), None, "{s:?}");
+
     assert_eq!(
         store_calls(),
         [
@@ -144,9 +160,12 @@ fn main() {
             "store install github.com/gizlet/retroarch",
             "store upgrade io.gizlet.retroarch",
             "store install github.com/gizlet/ppsspp",
+            "store upgrade io.gizlet.retroarch",
         ]
     );
     let calls = std::fs::read_to_string(stub.join("calls")).unwrap();
     assert!(!calls.lines().any(|l| l.starts_with("install ")), "a file was installed:\n{calls}");
-    println!("unprivileged: deferred, refused, installed and updated through the system, never from a file");
+    println!(
+        "unprivileged: deferred, refused, installed and updated through the system on its channel, never from a file"
+    );
 }

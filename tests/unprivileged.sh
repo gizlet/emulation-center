@@ -27,12 +27,17 @@ install -m 0755 "$flow" "$work/unprivileged"
 cat > "$work/gizlet" <<'EOF'
 #!/bin/sh
 # A stand-in for gizlet as an app's commands reach the system. STUB_STATE
-# holds what is installed, what came from the Store and how to answer;
-# STUB_STORE the fixture Store's answers; STUB_SITE its address.
+# holds what is installed, what came from the Store, how to answer and, in
+# dev-<name>, the release on the dev channel the player chose for a gizlet;
+# STUB_STORE the fixture Store's stable answers; STUB_SITE its address.
 state=$STUB_STATE
 printf '%s\n' "$*" >> "$state/calls"
 offer() {
-    python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$STUB_STORE/gizlet__$1.json"
+    if [ -s "$state/dev-$1" ]; then
+        cat "$state/dev-$1"
+    else
+        python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$STUB_STORE/gizlet__$1.json"
+    fi
 }
 case "$*" in
     target) echo 'aarch64-unknown-linux-gnu lite' ;;
