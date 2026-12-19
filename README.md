@@ -1,5 +1,7 @@
 # Emulation Center
 
+> **Deprecated, no longer maintained.** Superseded by the shared runtimes [runtime-retroarch](https://github.com/gizlet/runtime-retroarch), [runtime-ppsspp](https://github.com/gizlet/runtime-ppsspp), [runtime-flycast](https://github.com/gizlet/runtime-flycast) and [runtime-rag](https://github.com/gizlet/runtime-rag).
+
 Install, update and open emulators on Gizlet handhelds such as the R36S. The center offers RetroArch and PPSSPP, and points them at the games already on the user's TF2 card. It is an ordinary Gizlet app (`io.gizlet.emulation-center`), and so are the emulators: [gizlet/retroarch](https://github.com/gizlet/retroarch) and [gizlet/ppsspp](https://github.com/gizlet/ppsspp). It contains no emulators, games, BIOS files or game artwork, and adds no ROM catalog: players open games they already have in the emulator's own file browser.
 
 | Home | Choosing the games folder |
